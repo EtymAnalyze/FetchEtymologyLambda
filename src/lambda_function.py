@@ -1,7 +1,7 @@
 import requests
 import boto3
 import os
-import urllib3
+import urllib.parse
 from languages import language_trie 
 
 api_key = os.environ.get("merriam_webster_api_key")
