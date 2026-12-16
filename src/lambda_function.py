@@ -1,6 +1,7 @@
 import requests
 import boto3
 import os
+import urllib3
 from languages import language_trie 
 
 api_key = os.environ.get("merriam_webster_api_key")
@@ -45,7 +46,7 @@ def getLanguageChain(text):
 def fetchEtymology(word):
     res = requests.get(
         f"https://www.dictionaryapi.com/api/v3/references/collegiate/json/"
-        f"{urllib.parse.quote(word, safe='')}?key={api_key}",
+        f"{urllib3.parse.quote(word, safe='')}?key={api_key}",
         timeout=10,
     )
     if res.status_code != 200:
