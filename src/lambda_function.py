@@ -43,27 +43,39 @@ def getLanguageChain(text):
 
 
 def fetchEtymology(word):
-    res = requests.get(f"https://www.dictionaryapi.com/api/v3/references/collegiate/json/{word}?key={api_key}")
-    if res.status_code == 200:
-        data = res.json()
-        if data:
-            etymology = data[0].get('et', [])
-            if not etymology:
-                return {"fullText": "", "languageChain": []}
-            print(f"Fetched etymology from API for {word}: {etymology}")
-            suppText = ""
-            for entry in etymology:
-                if entry[0] == "text":
-                    mainText = entry[1]
-                elif entry[0] == "et_snote":
-                    suppText = entry[1][0][1]  # Assuming the structure is ["et_snote", [["t", string]]]
+    res = requests.get(
+        f"https://www.dictionaryapi.com/api/v3/references/collegiate/json/"
+        f"{urllib.parse.quote(word, safe='')}?key={api_key}",
+        timeout=10,
+    )
+    if res.status_code != 200:
+        raise requests.exceptions.HTTPError(
+            f"Dictionary API request failed with HTTP status code: {res.status_code}"
+        )
 
-            if suppText:
-                fullText = mainText + "\n\n" + suppText
-            else:
-                fullText = mainText
-            return {"fullText": fullText, "languageChain": getLanguageChain(mainText)}
-    raise requests.exceptions.HTTPError("Dictionary API request failed with HTTP status code: {}".format(res.status_code))
+    data = res.json()
+    if not data or not isinstance(data[0], dict):
+        # Suggestions list (word not found) or empty response
+        return {"fullText": "", "languageChain": []}
+
+    etymology = data[0].get('et', [])
+    if not etymology:
+        return {"fullText": "", "languageChain": []}
+
+    mainText = ""
+    suppText = ""
+    for entry in etymology:
+        if entry[0] == "text":
+            mainText = entry[1]
+        elif entry[0] == "et_snote":
+            suppText = entry[1][0][1]
+
+    fullText = mainText + ("\n\n" + suppText if suppText else "")
+    if not fullText:
+        return {"fullText": "", "languageChain": []}
+
+    print(f"Fetched etymology from API for {word}: {etymology}")
+    return {"fullText": fullText, "languageChain": getLanguageChain(mainText)}
 
 def lambda_handler(event, context):
     batch_item_failures = []
@@ -92,7 +104,6 @@ def lambda_handler(event, context):
                             )
                 continue  # Skip to the next message if no etymology is found
 
-            print("Got Merriam-Webster text: ", fetch_result['fullText'])
             # Insert into DynamoDB
             
             db_client.put_item(
